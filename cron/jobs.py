@@ -1128,6 +1128,23 @@ def _normalize_workdir(workdir: Optional[str]) -> Optional[str]:
             f"Cron jobs run detached from any shell cwd, so relative paths are ambiguous."
         )
     resolved = expanded.resolve()
+    # Optional operator boundary for shared/company gateways. When set, cron
+    # workdirs must stay within one of the configured roots so the host-side
+    # scheduler cannot inspect project context files elsewhere on the machine
+    # before a remote/container terminal backend starts.
+    safe_roots_raw = os.getenv("HERMES_CRON_WORKDIR_SAFE_ROOT", "").strip()
+    if safe_roots_raw:
+        safe_roots = [
+            Path(value).expanduser().resolve()
+            for value in safe_roots_raw.split(os.pathsep)
+            if value.strip()
+        ]
+        if not any(resolved == root or root in resolved.parents for root in safe_roots):
+            roots_display = os.pathsep.join(str(root) for root in safe_roots)
+            raise ValueError(
+                f"Cron workdir is outside HERMES_CRON_WORKDIR_SAFE_ROOT "
+                f"({roots_display}): {resolved}"
+            )
     if not resolved.exists():
         raise ValueError(f"Cron workdir does not exist: {resolved}")
     if not resolved.is_dir():

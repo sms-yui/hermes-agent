@@ -3946,6 +3946,11 @@ def generate_launchd_plist() -> str:
     # to launchd's WorkingDirectory as to systemd's).
     working_dir = _stable_service_working_dir()
     hermes_home = str(get_hermes_home().resolve())
+    # Preserve the HOME of the CLI invocation in the launchd environment.
+    # This is essential for custom-root wrappers that deliberately isolate HOME;
+    # otherwise launchd falls back to the macOS account home and profile tools can
+    # accidentally discover personal files and dotfiles outside HERMES_HOME.
+    service_home = str(Path(os.environ.get("HOME") or Path.home()).expanduser().resolve())
     log_dir = get_hermes_home() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     label = get_launchd_label()
@@ -4018,6 +4023,8 @@ def generate_launchd_plist() -> str:
         <string>{venv_dir}</string>
         <key>HERMES_HOME</key>
         <string>{hermes_home}</string>
+        <key>HOME</key>
+        <string>{service_home}</string>
     </dict>
 
     <key>LimitLoadToSessionType</key>

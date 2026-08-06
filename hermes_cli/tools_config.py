@@ -198,7 +198,9 @@ def _xai_credentials_present() -> bool:
 # server admin, Slack workspace admin, etc.).  Keeps every other platform's
 # checklist from filling up with irrelevant toggles.
 _TOOLSET_PLATFORM_RESTRICTIONS: Dict[str, Set[str]] = {
-    "discord": {"discord"},
+    # Core Discord read/participation actions are also useful for scheduled
+    # automation. Administrative actions remain interactive-Discord-only.
+    "discord": {"discord", "cron"},
     "discord_admin": {"discord"},
 }
 
