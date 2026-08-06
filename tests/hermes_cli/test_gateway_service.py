@@ -641,6 +641,55 @@ class TestSystemUnitHermesHome:
 class TestSystemUnitRefreshSyncsHermesHome:
     """sudo system refresh must not flip TimeoutStopSec via /root/.hermes."""
 
+    def test_is_current_ignores_runtime_path_differences(self, tmp_path, monkeypatch):
+        unit_path = tmp_path / "hermes-gateway.service"
+        installed = """[Service]
+Environment=\"PATH=/home/exedev/.local/bin:/usr/bin\"
+Environment=\"HERMES_HOME=/home/exedev/.hermes\"
+"""
+        expected = installed.replace(
+            "/home/exedev/.local/bin:/usr/bin",
+            "/home/exedev/.local/share/mise/shims:/home/exedev/.local/bin:/usr/bin",
+        )
+        unit_path.write_text(installed, encoding="utf-8")
+        monkeypatch.setattr(
+            gateway_cli, "get_systemd_unit_path", lambda system=False: unit_path
+        )
+        monkeypatch.setattr(
+            gateway_cli, "_sync_hermes_home_from_systemd_unit", lambda system: None
+        )
+        monkeypatch.setattr(
+            gateway_cli, "_read_systemd_user_from_unit", lambda path: None
+        )
+        monkeypatch.setattr(
+            gateway_cli, "generate_systemd_unit", lambda **kwargs: expected
+        )
+
+        assert gateway_cli.systemd_unit_is_current(system=False) is True
+
+    def test_is_current_still_detects_non_path_differences(self, tmp_path, monkeypatch):
+        unit_path = tmp_path / "hermes-gateway.service"
+        installed = """[Service]
+Environment=\"PATH=/usr/bin\"
+RestartSec=5
+"""
+        expected = installed.replace("RestartSec=5", "RestartSec=10")
+        unit_path.write_text(installed, encoding="utf-8")
+        monkeypatch.setattr(
+            gateway_cli, "get_systemd_unit_path", lambda system=False: unit_path
+        )
+        monkeypatch.setattr(
+            gateway_cli, "_sync_hermes_home_from_systemd_unit", lambda system: None
+        )
+        monkeypatch.setattr(
+            gateway_cli, "_read_systemd_user_from_unit", lambda path: None
+        )
+        monkeypatch.setattr(
+            gateway_cli, "generate_systemd_unit", lambda **kwargs: expected
+        )
+
+        assert gateway_cli.systemd_unit_is_current(system=False) is False
+
     def test_refresh_adopts_unit_hermes_home_before_rewriting(self, tmp_path, monkeypatch):
         root_home = tmp_path / "root"
         alice_home = tmp_path / "alice"
